@@ -1,21 +1,41 @@
-from flask import Flask, jsonify, request
+import streamlit as st
+from dotenv import load_dotenv
+from llm_client import get_response
 
-from agent import run_agent
+load_dotenv()
 
-app = Flask(__name__)
+st.set_page_config(
+    page_title="ShopEase Assistant",
+    page_icon="🛍️",
+    layout="centered"
+)
 
+st.title("🛍️ ShopEase Assistant")
+st.write("Welcome! Ask me anything about shopping.")
 
-@app.get("/health")
-def health():
-    return jsonify(status="ok")
+if "messages" not in st.session_state:
+    st.session_state.messages = []
 
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
 
-@app.post("/chat")
-def chat():
-    user = request.headers.get("X-User", "")  # lab shortcut, not real login
-    message = request.get_json().get("message", "")
-    return jsonify(run_agent(user, message))
+prompt = st.chat_input("How can I help you today?")
 
+if prompt:
+    st.session_state.messages.append(
+        {"role": "user", "content": prompt}
+    )
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    with st.chat_message("user"):
+        st.markdown(prompt)
+
+    with st.chat_message("assistant"):
+        try:
+            answer = get_response(prompt)
+            st.markdown(answer)
+            st.session_state.messages.append(
+                {"role": "assistant", "content": answer}
+            )
+        except Exception as error:
+            st.error(f"Unable to get a response: {error}")
